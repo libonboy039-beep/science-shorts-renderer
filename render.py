@@ -171,8 +171,8 @@ def main():
     # Return the finished MP4 to Cloudflare; the existing Worker delivers it to Telegram.
     with (OUT/"science-short.mp4").open("rb") as f:
         r=requests.post(f"{WORKER_URL}/render-result",
+                        params={"chat_id":CHAT_ID,"title":TITLE[:900]},
                         headers={"X-Render-Key":CALLBACK_SECRET},
-                        data={"chat_id":CHAT_ID,"title":TITLE[:900]},
                         files={"video":("science-short.mp4",f,"video/mp4")},timeout=300)
     if not r.ok:
         raise RuntimeError(f"Cloudflare delivery failed (HTTP {r.status_code}): {r.text[:1200]}")
