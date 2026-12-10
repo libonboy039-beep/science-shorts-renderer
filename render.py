@@ -6,8 +6,9 @@ import requests
 W, H, FPS, DURATION = 720, 1280, 15, 30
 OUT = Path("output")
 OUT.mkdir(exist_ok=True)
-BOT_TOKEN = os.environ["TELEGRAM_BOT_TOKEN"]
 AUDIO_FILE_ID = os.environ["TELEGRAM_AUDIO_FILE_ID"]
+WORKER_URL = os.environ["WORKER_URL"].rstrip("/")
+CALLBACK_SECRET = os.environ["RENDER_CALLBACK_SECRET"]
 CHAT_ID = os.environ["TELEGRAM_CHAT_ID"]
 TITLE = os.environ.get("VIDEO_TITLE", "Science Explained")[:100]
 NARRATION = os.environ["VIDEO_NARRATION"].strip()
@@ -127,17 +128,13 @@ def draw_scene(index, description):
     return im.convert("RGB")
 
 def download_voiceover(path):
-    r=requests.get(f"https://api.telegram.org/bot{BOT_TOKEN}/getFile",
-                   params={"file_id":AUDIO_FILE_ID},timeout=60)
+    r=requests.get(f"{WORKER_URL}/render-audio",
+                   params={"file_id":AUDIO_FILE_ID},
+                   headers={"X-Render-Key":CALLBACK_SECRET},timeout=180)
     r.raise_for_status()
-    info=r.json()
-    if not info.get("ok"): raise RuntimeError("Telegram could not locate the existing voiceover.")
-    file_path=info["result"]["file_path"]
-    audio=requests.get(f"https://api.telegram.org/file/bot{BOT_TOKEN}/{file_path}",timeout=120)
-    audio.raise_for_status()
-    path.write_bytes(audio.content)
+    path.write_bytes(r.content)
     if not path.exists() or path.stat().st_size < 1000:
-        raise RuntimeError("Downloaded voiceover file is empty or invalid.")
+        raise RuntimeError("Worker returned an empty or invalid voiceover.")
 
 def make_subtitles(path, seconds):
     words=NARRATION.split()
@@ -172,14 +169,13 @@ def main():
     filters.append(f"{concat}concat=n=5:v=1:a=0,subtitles={srt.as_posix()}:force_style='FontName=DejaVu Sans,FontSize=18,PrimaryColour=&H00FFFFFF,OutlineColour=&H90000000,BorderStyle=1,Outline=3,Shadow=1,Alignment=2,MarginV=120'[vout]")
     cmd=["ffmpeg","-y",*inputs,"-i",str(audio),"-filter_complex",";".join(filters),"-map","[vout]","-map","5:a","-t",str(duration),"-r",str(FPS),"-c:v","libx264","-preset","veryfast","-crf","24","-pix_fmt","yuv420p","-c:a","aac","-b:a","128k","-shortest",str(OUT/"science-short.mp4")]
     subprocess.run(cmd,check=True)
-    # Send the finished MP4 directly to the requesting Telegram chat.
+    # Return the finished MP4 to Cloudflare; the existing Worker delivers it to Telegram.
     with (OUT/"science-short.mp4").open("rb") as f:
-        r=requests.post(f"https://api.telegram.org/bot{BOT_TOKEN}/sendVideo",
-                        data={"chat_id":CHAT_ID,"caption":TITLE[:900]},
+        r=requests.post(f"{WORKER_URL}/render-result",
+                        headers={"X-Render-Key":CALLBACK_SECRET},
+                        data={"chat_id":CHAT_ID,"title":TITLE[:900]},
                         files={"video":("science-short.mp4",f,"video/mp4")},timeout=300)
     r.raise_for_status()
-    result=r.json()
-    if not result.get("ok"): raise RuntimeError("Telegram rejected the video upload.")
     print("Rendered and delivered:", OUT/"science-short.mp4")
 
 if __name__=="__main__":
