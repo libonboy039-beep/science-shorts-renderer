@@ -1,0 +1,56 @@
+name: Render Science Short
+
+on:
+  workflow_dispatch:
+    inputs:
+      title:
+        description: Video title
+        required: true
+        type: string
+      narration:
+        description: Exact English voiceover text
+        required: true
+        type: string
+      script:
+        description: Five-scene visual outline
+        required: true
+        type: string
+      chat_id:
+        description: Telegram chat ID for delivery
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: science-short-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out renderer
+        uses: actions/checkout@v4
+
+      - name: Install Python and FFmpeg
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-dejavu-core
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Render and deliver video
+        env:
+          VIDEO_TITLE: ${{ inputs.title }}
+          VIDEO_NARRATION: ${{ inputs.narration }}
+          VIDEO_SCRIPT: ${{ inputs.script }}
+          TELEGRAM_CHAT_ID: ${{ inputs.chat_id }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: python render.py
