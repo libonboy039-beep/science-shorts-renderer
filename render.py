@@ -150,7 +150,6 @@ def make_subtitles(path, seconds):
             f.write(f"{i+1}\n{stamp(i*step)} --> {stamp(min(seconds,(i+1)*step))}\n{phrase}\n\n")
 
 def main():
-    if not API_KEY or not BOT_TOKEN or not CHAT_ID: raise RuntimeError("Required Actions secrets or chat ID are missing.")
     scenes=extract_scenes(SCRIPT)
     images=[]
     for i,scene in enumerate(scenes):
