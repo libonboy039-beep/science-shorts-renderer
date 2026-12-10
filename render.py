@@ -174,7 +174,8 @@ def main():
                         headers={"X-Render-Key":CALLBACK_SECRET},
                         data={"chat_id":CHAT_ID,"title":TITLE[:900]},
                         files={"video":("science-short.mp4",f,"video/mp4")},timeout=300)
-    r.raise_for_status()
+    if not r.ok:
+        raise RuntimeError(f"Cloudflare delivery failed (HTTP {r.status}): {r.text[:1200]}")
     print("Rendered and delivered:", OUT/"science-short.mp4")
 
 if __name__=="__main__":
