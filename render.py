@@ -6,8 +6,8 @@ import requests
 W, H, FPS, DURATION = 720, 1280, 15, 30
 OUT = Path("output")
 OUT.mkdir(exist_ok=True)
-API_KEY = os.environ["GEMINI_API_KEY"]
 BOT_TOKEN = os.environ["TELEGRAM_BOT_TOKEN"]
+AUDIO_FILE_ID = os.environ["TELEGRAM_AUDIO_FILE_ID"]
 CHAT_ID = os.environ["TELEGRAM_CHAT_ID"]
 TITLE = os.environ.get("VIDEO_TITLE", "Science Explained")[:100]
 NARRATION = os.environ["VIDEO_NARRATION"].strip()
@@ -126,22 +126,18 @@ def draw_scene(index, description):
     d.rounded_rectangle((44,1160,44+(W-88)*(index+1)/5,1167),radius=4,fill=(*accent,255))
     return im.convert("RGB")
 
-def create_voiceover(path):
-    url="https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-lite-tts:generateContent"
-    payload={"contents":[{"parts":[{"text":NARRATION}]}],
-             "generationConfig":{"responseModalities":["AUDIO"],
-             "speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":"Charon"}}}}}
-    r=requests.post(url,headers={"x-goog-api-key":API_KEY,"Content-Type":"application/json"},json=payload,timeout=180)
+def download_voiceover(path):
+    r=requests.get(f"https://api.telegram.org/bot{BOT_TOKEN}/getFile",
+                   params={"file_id":AUDIO_FILE_ID},timeout=60)
     r.raise_for_status()
-    data=r.json()
-    part=next((p.get("inlineData") for p in data.get("candidates",[{}])[0].get("content",{}).get("parts",[]) if p.get("inlineData",{}).get("data")),None)
-    if not part: raise RuntimeError("Gemini returned no audio data.")
-    raw=base64.b64decode(part["data"])
-    if raw[:4] == b"RIFF":
-        path.write_bytes(raw)
-    else:
-        with wave.open(str(path),"wb") as wf:
-            wf.setnchannels(1); wf.setsampwidth(2); wf.setframerate(24000); wf.writeframes(raw)
+    info=r.json()
+    if not info.get("ok"): raise RuntimeError("Telegram could not locate the existing voiceover.")
+    file_path=info["result"]["file_path"]
+    audio=requests.get(f"https://api.telegram.org/file/bot{BOT_TOKEN}/{file_path}",timeout=120)
+    audio.raise_for_status()
+    path.write_bytes(audio.content)
+    if not path.exists() or path.stat().st_size < 1000:
+        raise RuntimeError("Downloaded voiceover file is empty or invalid.")
 
 def make_subtitles(path, seconds):
     words=NARRATION.split()
@@ -162,7 +158,7 @@ def main():
     images=[]
     for i,scene in enumerate(scenes):
         p=OUT/f"scene_{i+1}.png"; draw_scene(i,scene).save(p); images.append(p)
-    audio=OUT/"voice.wav"; create_voiceover(audio)
+    audio=OUT/"voice.wav"; download_voiceover(audio)
     probe=subprocess.run(["ffprobe","-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1",str(audio)],capture_output=True,text=True,check=True)
     audio_seconds=float(probe.stdout.strip())
     duration=min(30,max(20,audio_seconds))
