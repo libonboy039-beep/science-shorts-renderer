@@ -55,6 +55,7 @@ jobs:
           VIDEO_NARRATION: ${{ inputs.narration }}
           VIDEO_SCRIPT: ${{ inputs.script }}
           TELEGRAM_CHAT_ID: ${{ inputs.chat_id }}
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_AUDIO_FILE_ID: ${{ inputs.audio_file_id }}
+          WORKER_URL: https://science-shorts-control.urbanweave95.workers.dev
+          RENDER_CALLBACK_SECRET: ${{ secrets.RENDER_CALLBACK_SECRET }}
         run: python render.py
