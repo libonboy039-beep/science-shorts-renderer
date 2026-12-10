@@ -169,14 +169,18 @@ def main():
     cmd=["ffmpeg","-y",*inputs,"-i",str(audio),"-filter_complex",";".join(filters),"-map","[vout]","-map","5:a","-t",str(duration),"-r",str(FPS),"-c:v","libx264","-preset","veryfast","-crf","24","-pix_fmt","yuv420p","-c:a","aac","-b:a","128k","-shortest",str(OUT/"science-short.mp4")]
     subprocess.run(cmd,check=True)
     # Return the finished MP4 to Cloudflare; the existing Worker delivers it to Telegram.
-    with (OUT/"science-short.mp4").open("rb") as f:
-        r=requests.post(f"{WORKER_URL}/render-result",
-                        headers={"X-Render-Key":CALLBACK_SECRET},
-                        data={"chat_id":CHAT_ID,"title":TITLE[:900]},
-                        files={"video":("science-short.mp4",f,"video/mp4")},timeout=300)
+    video_path = OUT/"science-short.mp4"
+    upload_url = f"{WORKER_URL}/render-result"
+    r = requests.post(
+        upload_url,
+        params={"chat_id": CHAT_ID, "title": TITLE[:900]},
+        headers={"X-Render-Key": CALLBACK_SECRET, "Content-Type": "video/mp4"},
+        data=video_path.read_bytes(),
+        timeout=300
+    )
     if not r.ok:
         raise RuntimeError(f"Cloudflare delivery failed (HTTP {r.status}): {r.text[:1200]}")
-    print("Rendered and delivered:", OUT/"science-short.mp4")
+    print("Rendered and delivered:", video_path, "|", r.text[:300])
 
 if __name__=="__main__":
     main()
