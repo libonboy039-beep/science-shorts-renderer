@@ -8,7 +8,11 @@ on:
         required: true
         type: string
       narration:
-        description: Exact English voiceover text
+        description: Exact English voiceover text for captions
+        required: true
+        type: string
+      audio_file_id:
+        description: Telegram file ID for the already-generated WAV voiceover
         required: true
         type: string
       script:
@@ -51,6 +55,6 @@ jobs:
           VIDEO_NARRATION: ${{ inputs.narration }}
           VIDEO_SCRIPT: ${{ inputs.script }}
           TELEGRAM_CHAT_ID: ${{ inputs.chat_id }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_AUDIO_FILE_ID: ${{ inputs.audio_file_id }}
         run: python render.py
