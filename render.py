@@ -175,8 +175,8 @@ def main():
                         data={"chat_id":CHAT_ID,"title":TITLE[:900]},
                         files={"video":("science-short.mp4",f,"video/mp4")},timeout=300)
     if not r.ok:
-        raise RuntimeError(f"Cloudflare delivery failed (HTTP {r.status}): {r.text[:1200]}")
-    print("Rendered and delivered:", video_path, "|", r.text[:300])
+        raise RuntimeError(f"Cloudflare delivery failed (HTTP {r.status_code}): {r.text[:1200]}")
+    print("Rendered and delivered:", OUT/"science-short.mp4", "|", r.text[:300])
 
 if __name__=="__main__":
     main()
